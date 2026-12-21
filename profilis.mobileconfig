@@ -51,13 +51,13 @@
 			<key>PayloadType</key>
 			<string>com.apple.webClip.managed</string>
 			<key>PayloadUUID</key>
-			<string>19FAAF53-A647-414E-B333-A0D48D0D5AD9</string>
+			<string>EA8FA0E2-1FC6-4EF2-B5AF-770D165F5A1F</string>
 			<key>PayloadVersion</key>
 			<integer>1</integer>
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://jokubas098.github.io/Telefonas/</string>
+			<string>https://jokubas098.github.io/Telefonas/?v=3</string>
 		</dict>
 	</array>
 	<key>PayloadDescription</key>

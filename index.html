@@ -27,7 +27,7 @@
 
   /* Dialer */
   #dialer { justify-content: space-between; }
-  .number-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; padding: 0 20px 18px; min-height: 90px; }
+  .number-wrap { padding-top: 10px;  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; padding: 0 20px 18px; min-height: 90px; }
   #number { font-size: clamp(28px, 9vw, 40px); font-weight: 300; letter-spacing: 1px; min-height: 1.3em; text-align: center; word-break: break-all; }
   #hint { color: #8e8e93; font-size: 14px; margin-top: 6px; min-height: 1.2em; }
   .pad { display: grid; grid-template-columns: repeat(3, auto); gap: min(3.2vh, 22px) min(8vw, 34px); margin-bottom: min(3vh, 22px); }
@@ -80,7 +80,6 @@
 
 <!-- Rinkiklis -->
 <div id="dialer" class="screen">
-  <div class="status"><span class="clock">12:00</span><span class="icons"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span>&nbsp;LTE&nbsp;<span class="battery"><b></b></span></span></div>
   <div class="number-wrap">
     <div id="number"></div>
     <div id="hint"></div>
@@ -102,7 +101,6 @@
 
 <!-- Skambutis -->
 <div id="call" class="screen hidden">
-  <div class="status" style="width:100%"><span class="clock">12:00</span><span class="icons"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span>&nbsp;LTE&nbsp;<span class="battery"><b></b></span></span></div>
   <div class="caller">
     <div class="avatar"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-3.3 0-9 1.7-9 5v2h18v-2c0-3.3-5.7-5-9-5z"/></svg></div>
     <div id="callName"></div>
