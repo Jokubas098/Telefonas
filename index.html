@@ -136,7 +136,7 @@ function tick() {
   const t = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
   document.querySelectorAll('.clock').forEach(c => c.textContent = t);
 }
-tick(); setInterval(tick, 10000);
+tick(); setInterval(tick, 1000);
 
 /* ===== Garsai (DTMF tonai, laukimo signalas) ===== */
 let ac;
@@ -283,6 +283,7 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 // Jei paleista kaip įdiegta programėlė – jau per visą ekraną, pradžios langas nereikalingas
 if (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
   document.getElementById('fsPrompt').classList.add('hidden');
+  document.querySelectorAll('.status').forEach(el => el.style.visibility = 'hidden');
   document.addEventListener('pointerdown', () => audio(), { once: true });
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
