@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Telefonas</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; background: #000; color: #fff; font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif; overflow: hidden; touch-action: manipulation; overscroll-behavior: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); height: 100dvh; }
+  .hidden { display: none !important; }
+
+  /* Status bar */
+  .status { width: 100%; display: flex; justify-content: space-between; padding: 10px 26px 0; font-size: 15px; font-weight: 600; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+  .bars { display: flex; gap: 2px; align-items: flex-end; height: 11px; }
+  .bars i { width: 3px; background: #fff; border-radius: 1px; }
+  .battery { width: 24px; height: 11px; border: 1.5px solid #fff; border-radius: 3px; padding: 1px; position: relative; }
+  .battery::after { content: ""; position: absolute; right: -4px; top: 3px; width: 2px; height: 4px; background: #fff; border-radius: 0 1px 1px 0; }
+  .battery b { display: block; height: 100%; width: 75%; background: #fff; border-radius: 1px; }
+
+  /* Dialer */
+  #dialer { justify-content: space-between; }
+  .number-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; padding: 0 20px 18px; min-height: 90px; }
+  #number { font-size: clamp(28px, 9vw, 40px); font-weight: 300; letter-spacing: 1px; min-height: 1.3em; text-align: center; word-break: break-all; }
+  #hint { color: #8e8e93; font-size: 14px; margin-top: 6px; min-height: 1.2em; }
+  .pad { display: grid; grid-template-columns: repeat(3, auto); gap: min(3.2vh, 22px) min(8vw, 34px); margin-bottom: min(3vh, 22px); }
+  .key { width: min(21vw, 11vh, 84px); height: min(21vw, 11vh, 84px); border-radius: 50%; background: #333335; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: background .12s; }
+  .key:active, .key.pressed { background: #737373; }
+  .key .d { font-size: min(9vw, 4.6vh, 38px); font-weight: 400; line-height: 1; }
+  .key .l { font-size: min(2.6vw, 1.4vh, 11px); font-weight: 700; letter-spacing: 2px; margin-top: 2px; color: #fff; min-height: 1em; }
+  .bottom { display: grid; grid-template-columns: repeat(3, min(21vw, 11vh, 84px)); gap: 0 min(8vw, 34px); align-items: center; margin-bottom: min(5vh, 40px); }
+  .call-btn { width: min(21vw, 11vh, 84px); height: min(21vw, 11vh, 84px); border-radius: 50%; background: #30d158; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; }
+  .call-btn:active { filter: brightness(.8); }
+  .call-btn svg { width: 46%; height: 46%; fill: #fff; }
+  #del { justify-self: center; background: none; border: none; color: #fff; cursor: pointer; opacity: 0; transition: opacity .15s; padding: 10px; }
+  #del.show { opacity: 1; }
+  #del svg { width: 32px; height: 26px; }
+  .tabs { width: 100%; display: flex; justify-content: space-around; border-top: 1px solid #1c1c1e; padding: 8px 0 4px; font-size: 10px; color: #8e8e93; }
+  .tabs div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .tabs .on { color: #0a84ff; }
+  .tabs svg { width: 24px; height: 24px; fill: currentColor; }
+
+  /* In call */
+  #call { background: linear-gradient(180deg, #2a3a4a 0%, #121a22 60%, #0a0e12 100%); justify-content: space-between; }
+  .caller { margin-top: 9vh; text-align: center; padding: 0 20px; }
+  .avatar { width: 96px; height: 96px; border-radius: 50%; background: linear-gradient(#9aa3ad, #6b737c); margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; }
+  .avatar svg { width: 60px; height: 60px; fill: #e5e7ea; }
+  #callName { font-size: 32px; font-weight: 400; }
+  #callState { color: #c7c7cc; font-size: 18px; margin-top: 8px; }
+  #message { margin: 24px 24px 0; padding: 16px 18px; background: rgba(255,255,255,.1); border-radius: 16px; font-size: 18px; line-height: 1.45; text-align: center; max-width: 420px; opacity: 0; transition: opacity .6s; }
+  #message.show { opacity: 1; }
+  .controls { display: grid; grid-template-columns: repeat(3, 76px); gap: 26px 34px; justify-content: center; }
+  .ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #fff; }
+  .ctl span { width: 76px; height: 76px; border-radius: 50%; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }
+  .ctl svg { width: 32px; height: 32px; fill: #fff; }
+  .end { background: #ff453a; margin: 34px auto min(7vh, 54px); }
+  .end svg { transform: rotate(135deg); }
+
+  /* Fullscreen prompt */
+  #fsPrompt { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 10; text-align: center; padding: 30px; }
+  #fsPrompt button { background: #0a84ff; color: #fff; border: none; font-size: 18px; padding: 14px 30px; border-radius: 14px; font-weight: 600; }
+  #fsPrompt p { color: #8e8e93; font-size: 14px; max-width: 300px; }
+</style>
+</head>
+<body>
+
+<!-- Pradžios ekranas: įjungia viso ekrano režimą -->
+<div id="fsPrompt">
+  <svg width="64" height="64" viewBox="0 0 24 24" fill="#30d158"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+  <button id="startBtn">Atidaryti telefoną</button>
+  <p>Telefonas atsidarys per visą ekraną.</p>
+</div>
+
+<!-- Rinkiklis -->
+<div id="dialer" class="screen">
+  <div class="status"><span class="clock">12:00</span><span class="icons"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span>&nbsp;LTE&nbsp;<span class="battery"><b></b></span></span></div>
+  <div class="number-wrap">
+    <div id="number"></div>
+    <div id="hint"></div>
+  </div>
+  <div class="pad" id="pad"></div>
+  <div class="bottom">
+    <div></div>
+    <button class="call-btn" id="callBtn" aria-label="Skambinti"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></button>
+    <button id="del" aria-label="Trinti"><svg viewBox="0 0 32 26"><path d="M10 1h19a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H10L1 13z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14 8l10 10M24 8L14 18" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="tabs">
+    <div><svg viewBox="0 0 24 24"><path d="M12 17.3 18.2 21l-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.7 2 9.3 7.5 14l-1.7 7z"/></svg>Mėgstami</div>
+    <div><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4 3.5 2.1-.8 1.3L11 13V7h2z"/></svg>Neseniai</div>
+    <div><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-8 1.5-8 4.5V21h16v-2.5c0-3-5-4.5-8-4.5z"/></svg>Kontaktai</div>
+    <div class="on"><svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.2"/><circle cx="12" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/></svg>Klaviatūra</div>
+    <div><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM5 8v8h14V8zm2 2h2v4H7zm4 1h6v2h-6z"/></svg>Balso paštas</div>
+  </div>
+</div>
+
+<!-- Skambutis -->
+<div id="call" class="screen hidden">
+  <div class="status" style="width:100%"><span class="clock">12:00</span><span class="icons"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span>&nbsp;LTE&nbsp;<span class="battery"><b></b></span></span></div>
+  <div class="caller">
+    <div class="avatar"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-3.3 0-9 1.7-9 5v2h18v-2c0-3.3-5.7-5-9-5z"/></svg></div>
+    <div id="callName"></div>
+    <div id="callState">skambinama…</div>
+    <div id="message"></div>
+  </div>
+  <div>
+    <div class="controls">
+      <div class="ctl"><span><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></span>nutildyti</div>
+      <div class="ctl"><span><svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg></span>klaviatūra</div>
+      <div class="ctl"><span><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></span>garsiakalbis</div>
+    </div>
+    <button class="call-btn end" id="endBtn" aria-label="Baigti"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></button>
+  </div>
+</div>
+
+<script>
+/* ===== NUSTATYMAI (galima keisti ir per nuorodą: ?nr=...&vardas=...&zinute=...) ===== */
+const params = new URLSearchParams(location.search);
+const CONFIG = {
+  numeris: params.get('nr') || '+37011122333',
+  vardas:  params.get('vardas') || 'Paslaptingas skambintojas',
+  zinute:  params.get('zinute') || 'Sveikinu! Jūs surinkote teisingą numerį. Kitas kodas: 4 7 2 9.',
+  kalbeti: params.get('balsas') !== '0'   // perskaito žinutę balsu, jei telefonas palaiko
+};
+const norm = s => s.replace(/[^\d+]/g, '').replace(/^00/, '+');
+
+/* ===== Laikrodis ===== */
+function tick() {
+  const d = new Date();
+  const t = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  document.querySelectorAll('.clock').forEach(c => c.textContent = t);
+}
+tick(); setInterval(tick, 10000);
+
+/* ===== Garsai (DTMF tonai, laukimo signalas) ===== */
+let ac;
+function audio() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+const DTMF = { '1':[697,1209],'2':[697,1336],'3':[697,1477],'4':[770,1209],'5':[770,1336],'6':[770,1477],'7':[852,1209],'8':[852,1336],'9':[852,1477],'*':[941,1209],'0':[941,1336],'#':[941,1477],'+':[941,1336] };
+function tone(freqs, dur, vol = 0.08, when = 0) {
+  const a = audio(), g = a.createGain(), t0 = a.currentTime + when;
+  g.gain.setValueAtTime(vol, t0); g.gain.setValueAtTime(vol, t0 + dur - 0.02); g.gain.linearRampToValueAtTime(0, t0 + dur);
+  g.connect(a.destination);
+  freqs.forEach(f => { const o = a.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + dur); });
+}
+
+/* ===== Klaviatūra ===== */
+const keys = [['1',''],['2','ABC'],['3','DEF'],['4','GHI'],['5','JKL'],['6','MNO'],['7','PQRS'],['8','TUV'],['9','WXYZ'],['*',''],['0','+'],['#','']];
+const pad = document.getElementById('pad');
+const numEl = document.getElementById('number');
+const hint = document.getElementById('hint');
+const delBtn = document.getElementById('del');
+let value = '';
+
+function render() {
+  numEl.textContent = value;
+  numEl.style.fontSize = value.length > 13 ? 'clamp(22px,7vw,32px)' : '';
+  delBtn.classList.toggle('show', value.length > 0);
+  hint.textContent = '';
+}
+function press(ch) {
+  if (value.length >= 18) return;
+  value += ch; render();
+  tone(DTMF[ch] || DTMF['0'], 0.15);
+  if (navigator.vibrate) navigator.vibrate(10);
+}
+
+keys.forEach(([d, l]) => {
+  const k = document.createElement('div');
+  k.className = 'key';
+  k.innerHTML = `<span class="d">${d}</span><span class="l">${l}</span>`;
+  let timer, long = false;
+  k.addEventListener('pointerdown', e => {
+    e.preventDefault(); long = false; k.classList.add('pressed');
+    if (d === '0') timer = setTimeout(() => { long = true; press('+'); }, 550);
+  });
+  const up = () => {
+    k.classList.remove('pressed'); clearTimeout(timer);
+    if (!long && k._down) press(d);
+    k._down = false;
+  };
+  k.addEventListener('pointerdown', () => k._down = true);
+  k.addEventListener('pointerup', up);
+  k.addEventListener('pointerleave', () => { k.classList.remove('pressed'); clearTimeout(timer); k._down = false; });
+  pad.appendChild(k);
+});
+
+// Trynimas (ilgas paspaudimas – viską)
+let delTimer;
+delBtn.addEventListener('pointerdown', () => { delTimer = setTimeout(() => { value = ''; render(); }, 600); });
+delBtn.addEventListener('pointerup', () => { clearTimeout(delTimer); value = value.slice(0, -1); render(); });
+
+// Kompiuterio klaviatūra
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('dialer').classList.contains('hidden')) {
+    if (/^[0-9*#+]$/.test(e.key)) press(e.key);
+    else if (e.key === 'Backspace') { value = value.slice(0, -1); render(); }
+    else if (e.key === 'Enter') startCall();
+  } else if (e.key === 'Escape') endCall();
+});
+
+/* ===== Skambutis ===== */
+const dialer = document.getElementById('dialer');
+const call = document.getElementById('call');
+const callName = document.getElementById('callName');
+const callState = document.getElementById('callState');
+const msg = document.getElementById('message');
+let callTimers = [], secs = 0, durTimer;
+
+function later(fn, ms) { callTimers.push(setTimeout(fn, ms)); }
+
+function startCall() {
+  if (!value) return;
+  const correct = norm(value) === norm(CONFIG.numeris);
+  dialer.classList.add('hidden'); call.classList.remove('hidden');
+  callName.textContent = value;
+  callState.textContent = 'skambinama…';
+  msg.classList.remove('show'); msg.textContent = '';
+
+  if (correct) {
+    // 3 laukimo signalai, tada atsiliepia
+    for (let i = 0; i < 3; i++) tone([425], 1.0, 0.06, i * 2.5);
+    later(() => {
+      callName.textContent = CONFIG.vardas;
+      secs = 0; callState.textContent = '00:00';
+      durTimer = setInterval(() => { secs++; callState.textContent = String(Math.floor(secs/60)).padStart(2,'0') + ':' + String(secs%60).padStart(2,'0'); }, 1000);
+      msg.textContent = CONFIG.zinute; msg.classList.add('show');
+      if (CONFIG.kalbeti && 'speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(CONFIG.zinute);
+        u.lang = 'lt-LT'; u.rate = 0.95;
+        const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('lt'));
+        if (v) u.voice = v;
+        speechSynthesis.speak(u);
+      }
+    }, 7000);
+  } else {
+    // Klaidingas numeris
+    later(() => {
+      [0, 0.35, 0.7].forEach((t, i) => tone([[950, 1400, 1800][i]], 0.33, 0.06, t));
+      callState.textContent = 'Numeris neegzistuoja';
+      msg.textContent = 'Jūsų surinktas numeris neteisingas. Patikrinkite numerį ir bandykite dar kartą.';
+      msg.classList.add('show');
+    }, 1800);
+    later(endCall, 6500);
+  }
+}
+
+function endCall() {
+  callTimers.forEach(clearTimeout); callTimers = [];
+  clearInterval(durTimer);
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (ac) { ac.close(); ac = null; }
+  callState.textContent = 'skambutis baigtas';
+  setTimeout(() => {
+    call.classList.add('hidden'); dialer.classList.remove('hidden');
+  }, 700);
+}
+
+document.getElementById('callBtn').addEventListener('click', startCall);
+document.getElementById('endBtn').addEventListener('click', endCall);
+
+/* ===== Viso ekrano režimas ===== */
+function goFull() {
+  const el = document.documentElement;
+  const rf = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (rf) { try { const p = rf.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
+}
+document.getElementById('startBtn').addEventListener('click', () => {
+  goFull(); audio();
+  document.getElementById('fsPrompt').classList.add('hidden');
+});
+// Jei išeina iš viso ekrano – vėl įjungiama paspaudus bet kur
+document.addEventListener('click', () => {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement && document.getElementById('fsPrompt').classList.contains('hidden')) goFull();
+});
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+// Jei paleista kaip įdiegta programėlė – jau per visą ekraną, pradžios langas nereikalingas
+if (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+  document.getElementById('fsPrompt').classList.add('hidden');
+  document.addEventListener('pointerdown', () => audio(), { once: true });
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
