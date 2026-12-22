@@ -67,6 +67,20 @@
   #fsPrompt { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 10; text-align: center; padding: 30px; }
   #fsPrompt button { background: #0a84ff; color: #fff; border: none; font-size: 18px; padding: 14px 30px; border-radius: 14px; font-weight: 600; }
   #fsPrompt p { color: #8e8e93; font-size: 14px; max-width: 300px; }
+  /* Slapti nustatymai */
+  #settings { position: fixed; inset: 0; background: #000; z-index: 20; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px); }
+  #settings h2 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+  #settings .sub { color: #8e8e93; font-size: 14px; margin-bottom: 22px; }
+  #settings label { display: block; color: #8e8e93; font-size: 13px; text-transform: uppercase; margin: 16px 4px 6px; }
+  #settings input, #settings textarea { width: 100%; background: #1c1c1e; color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 17px; font-family: inherit; user-select: text; -webkit-user-select: text; outline: none; }
+  #settings textarea { min-height: 130px; resize: vertical; }
+  #settings .row { display: flex; align-items: center; justify-content: space-between; background: #1c1c1e; border-radius: 12px; padding: 12px 14px; margin-top: 16px; font-size: 17px; }
+  #settings .row input { width: auto; transform: scale(1.4); }
+  #settings .btns { display: flex; gap: 12px; margin-top: 26px; }
+  #settings button { flex: 1; border: none; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 600; color: #fff; }
+  #saveSet { background: #30d158; }
+  #cancelSet { background: #3a3a3c; }
+  #resetSet { width: 100%; margin-top: 12px; background: none; color: #ff453a !important; font-weight: 400 !important; }
 </style>
 </head>
 <body>
@@ -117,14 +131,39 @@
   </div>
 </div>
 
+<!-- Slapti nustatymai (surinkus +00000000000) -->
+<div id="settings" class="hidden">
+  <h2>Slapti nustatymai</h2>
+  <div class="sub">Čia pakeisite, kokį numerį reikia surinkti ir ką pasakys atsiliepęs žmogus. Nustatymai išsaugomi šiame telefone.</div>
+  <label for="setNr">Slaptas telefono numeris</label>
+  <input id="setNr" type="tel" inputmode="tel" autocomplete="off" placeholder="+37011122333">
+  <label for="setName">Kas atsiliepia</label>
+  <input id="setName" type="text" autocomplete="off" placeholder="Paslaptingas skambintojas">
+  <label for="setMsg">Žinutė</label>
+  <textarea id="setMsg" placeholder="Ką pasakys atsiliepęs žmogus"></textarea>
+  <div class="row"><span>Perskaityti žinutę balsu</span><input id="setVoice" type="checkbox"></div>
+  <div class="btns"><button id="cancelSet">Atšaukti</button><button id="saveSet">Išsaugoti</button></div>
+  <button id="resetSet">Atkurti pradinius nustatymus</button>
+</div>
+
 <script>
 /* ===== NUSTATYMAI (galima keisti ir per nuorodą: ?nr=...&vardas=...&zinute=...) ===== */
 const params = new URLSearchParams(location.search);
+const DEFAULTS = {
+  numeris: '+37011122333',
+  vardas:  'Paslaptingas skambintojas',
+  zinute:  'Sveikinu! Jūs surinkote teisingą numerį. Kitas kodas: 4 7 2 9.',
+  kalbeti: true
+};
+const SECRET = '+00000000000';   // surinkus šį numerį atsidaro slapti nustatymai
+const STORE = 'telefonas-nustatymai';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) {}
 const CONFIG = {
-  numeris: params.get('nr') || '+37011122333',
-  vardas:  params.get('vardas') || 'Paslaptingas skambintojas',
-  zinute:  params.get('zinute') || 'Sveikinu! Jūs surinkote teisingą numerį. Kitas kodas: 4 7 2 9.',
-  kalbeti: params.get('balsas') !== '0'   // perskaito žinutę balsu, jei telefonas palaiko
+  numeris: params.get('nr') || saved.numeris || DEFAULTS.numeris,
+  vardas:  params.get('vardas') || saved.vardas || DEFAULTS.vardas,
+  zinute:  params.get('zinute') || saved.zinute || DEFAULTS.zinute,
+  kalbeti: params.get('balsas') ? params.get('balsas') !== '0' : (saved.kalbeti !== undefined ? saved.kalbeti : DEFAULTS.kalbeti)
 };
 const norm = s => s.replace(/[^\d+]/g, '').replace(/^00/, '+');
 
@@ -195,6 +234,7 @@ delBtn.addEventListener('pointerup', () => { clearTimeout(delTimer); value = val
 
 // Kompiuterio klaviatūra
 document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('#settings')) return;
   if (!document.getElementById('dialer').classList.contains('hidden')) {
     if (/^[0-9*#+]$/.test(e.key)) press(e.key);
     else if (e.key === 'Backspace') { value = value.slice(0, -1); render(); }
@@ -214,6 +254,7 @@ function later(fn, ms) { callTimers.push(setTimeout(fn, ms)); }
 
 function startCall() {
   if (!value) return;
+  if (norm(value) === SECRET) { openSettings(); return; }
   const correct = norm(value) === norm(CONFIG.numeris);
   dialer.classList.add('hidden'); call.classList.remove('hidden');
   callName.textContent = value;
@@ -258,6 +299,36 @@ function endCall() {
     call.classList.add('hidden'); dialer.classList.remove('hidden');
   }, 700);
 }
+
+/* ===== Slapti nustatymai ===== */
+const settings = document.getElementById('settings');
+const $ = id => document.getElementById(id);
+function openSettings() {
+  $('setNr').value = CONFIG.numeris; $('setName').value = CONFIG.vardas;
+  $('setMsg').value = CONFIG.zinute; $('setVoice').checked = CONFIG.kalbeti;
+  settings.classList.remove('hidden');
+}
+function closeSettings() { settings.classList.add('hidden'); value = ''; render(); }
+$('saveSet').addEventListener('click', () => {
+  const nr = $('setNr').value.trim();
+  if (!norm(nr)) { $('setNr').focus(); return; }
+  if (norm(nr) === SECRET) { alert('Šis numeris skirtas nustatymams. Pasirinkite kitą.'); return; }
+  CONFIG.numeris = nr;
+  CONFIG.vardas = $('setName').value.trim() || DEFAULTS.vardas;
+  CONFIG.zinute = $('setMsg').value.trim() || DEFAULTS.zinute;
+  CONFIG.kalbeti = $('setVoice').checked;
+  try { localStorage.setItem(STORE, JSON.stringify(CONFIG)); } catch (e) {}
+  closeSettings();
+  hint.textContent = 'Nustatymai išsaugoti ✓';
+});
+$('cancelSet').addEventListener('click', closeSettings);
+$('resetSet').addEventListener('click', () => {
+  if (!confirm('Atkurti pradinį numerį ir žinutę?')) return;
+  try { localStorage.removeItem(STORE); } catch (e) {}
+  Object.assign(CONFIG, DEFAULTS);
+  closeSettings();
+  hint.textContent = 'Atkurti pradiniai nustatymai';
+});
 
 document.getElementById('callBtn').addEventListener('click', startCall);
 document.getElementById('endBtn').addEventListener('click', endCall);
