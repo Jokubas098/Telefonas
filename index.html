@@ -81,6 +81,11 @@
   #saveSet { background: #30d158; }
   #cancelSet { background: #3a3a3c; }
   #resetSet { width: 100%; margin-top: 12px; background: none; color: #ff453a !important; font-weight: 400 !important; }
+  #badge { position: absolute; top: -4px; right: 2px; background: #ff3b30; color: #fff; font-size: 11px; font-weight: 700; min-width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+  #badge.gone { display: none; }
+  #chatScreen { position: fixed; inset: 0; z-index: 15; background: #17473a; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+  #chatBack { background: #17473a; color: #fff; border: none; font-size: 17px; text-align: left; padding: 8px 14px 4px; font-family: inherit; cursor: pointer; }
+  #chatFrame { flex: 1; width: 100%; border: 0; background: #0f2a23; padding-bottom: env(safe-area-inset-bottom); }
 </style>
 </head>
 <body>
@@ -109,7 +114,7 @@
     <div><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4 3.5 2.1-.8 1.3L11 13V7h2z"/></svg>Neseniai</div>
     <div><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3 0-8 1.5-8 4.5V21h16v-2.5c0-3-5-4.5-8-4.5z"/></svg>Kontaktai</div>
     <div class="on"><svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.2"/><circle cx="12" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/></svg>Klaviatūra</div>
-    <div><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM5 8v8h14V8zm2 2h2v4H7zm4 1h6v2h-6z"/></svg>Balso paštas</div>
+    <div id="msgTab" style="position:relative;cursor:pointer"><svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.6 3.4 6L4.5 21l4.3-2.3c1 .2 2.1.4 3.2.4 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>Žinutės<span id="badge">1</span></div>
   </div>
 </div>
 
@@ -130,6 +135,208 @@
     <button class="call-btn end" id="endBtn" aria-label="Baigti"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></button>
   </div>
 </div>
+
+<!-- Pokalbis su Grinču (Žinutės) -->
+<div id="chatScreen" class="hidden">
+  <button id="chatBack">‹ Telefonas</button>
+  <iframe id="chatFrame" title="Žinutės"></iframe>
+</div>
+<template id="chatSrc">
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nežinomas numeris</title>
+<style>
+  :root { --head:#17473a; --wall:#d8e4dd; --them:#fff; --me:#17695a; --ink:#16241f; --mut:#51655d; --red:#b9272f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0f2a23; color:var(--ink); font:18px/1.42 "Segoe UI",system-ui,sans-serif; }
+  #phone { max-width:480px; height:100vh; height:100dvh; margin:0 auto; display:flex; flex-direction:column; background:var(--wall); }
+  header { display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--head); color:#fff; }
+  .av { flex:none; width:44px; height:44px; border-radius:50%; background:#8a9a93; display:grid; place-items:center; font-weight:700; font-size:22px; }
+  .av.known { background:var(--red); }
+  header div { flex:1; min-width:0; } h1 { font-size:18px; line-height:1.25; margin:0; } #status { font-size:14px; color:#c3ddd3; }
+  #snd { background:none; border:1px solid #7fa899; color:#fff; border-radius:8px; padding:9px 10px; font-family:inherit; font-size:14px; cursor:pointer; }
+  #clues { display:none; background:#fff3c9; padding:8px 14px; font-size:15px; } #clues.show { display:block; } #clues b { display:block; } #clues ul { margin:0; padding-left:20px; }
+  #log { flex:1; overflow-y:auto; padding:16px 12px; display:flex; flex-direction:column; gap:7px; }
+  #log > * { flex:none; } #log > :first-child { margin-top:auto; }
+  .b { max-width:82%; padding:9px 13px; border-radius:16px; overflow-wrap:anywhere; animation:pop .18s ease-out; }
+  .t { align-self:flex-start; background:var(--them); border-bottom-left-radius:4px; }
+  .m { align-self:flex-end; background:var(--me); color:#fff; border-bottom-right-radius:4px; }
+  .s { align-self:center; font-size:14px; color:var(--mut); padding:4px 10px; text-align:center; }
+  .del { font-style:italic; color:var(--mut); }
+  @keyframes pop { from { transform:scale(.92); opacity:0; } }
+  .dots { display:flex; gap:5px; padding:15px; } .dots i { width:8px; height:8px; border-radius:50%; background:#8a9a93; animation:d 1s infinite; } .dots i:nth-child(2) { animation-delay:.15s; } .dots i:nth-child(3) { animation-delay:.3s; }
+  @keyframes d { 0%,60%,100% { transform:none; } 30% { transform:translateY(-5px); } }
+  .photo { padding:0; border:0; width:240px; height:180px; overflow:hidden; background:#263b34; color:#fff; font-family:inherit; font-size:17px; font-weight:700; cursor:pointer; } .photo svg { display:block; width:100%; height:100%; }
+  #in { padding:10px 12px 14px; background:#f1f6f3; min-height:76px; display:flex; flex-direction:column; gap:8px; }
+  #in button { font-family:inherit; font-size:17px; line-height:1.3; cursor:pointer; border-radius:12px; padding:11px 14px; text-align:left; background:#fff; color:var(--ink); border:2px solid var(--me); }
+  #in button:hover { background:#e2f1ec; }
+  #in form { display:flex; gap:8px; } #in input { flex:1; min-width:0; font-family:inherit; font-size:18px; padding:11px 14px; border-radius:12px; border:2px solid #7d948b; background:#fff; color:var(--ink); }
+  #in form button { background:var(--me); color:#fff; font-weight:700; }
+  :focus-visible { outline:3px solid #e0a100; outline-offset:2px; }
+  .win { align-self:stretch; margin-top:10px; background:var(--red); color:#fff; border-radius:16px; padding:22px 18px; text-align:center; animation:pop .4s ease-out; }
+  .win strong { display:block; font-size:44px; line-height:1.05; margin:4px 0 8px; }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+</style>
+</head>
+<body>
+<div id="phone">
+  <header><span class="av" id="av">?</span><div><h1 id="who">Nežinomas numeris</h1><span id="status">prisijungęs</span></div><button id="snd">Garsas: yra</button></header>
+  <div id="clues"><b>Grinčas išplepėjo:</b><ul id="list"></ul></div>
+  <div id="log" role="log" aria-live="polite"></div>
+  <div id="in"></div>
+</div>
+<script>
+/* ===== NUSTATYMAI ===== */
+const PABAIGA = "Bėk pažiūrėti, kol jis neapsigalvojo!";
+const TEMPAS = 1;      // 0.5 – Grinčas rašo dvigubai greičiau, 2 – dvigubai lėčiau
+/* ====================== */
+
+const $ = id => document.getElementById(id), log = $("log"), inp = $("in");
+const wait = ms => new Promise(r => setTimeout(r, ms * TEMPAS));
+const norm = t => t.toLocaleLowerCase("lt").normalize("NFD").replace(/[^a-z0-9 ]/g, "").trim();
+let garsas = true, ac;
+$("snd").onclick = () => { garsas = !garsas; $("snd").textContent = "Garsas: " + (garsas ? "yra" : "nėra"); };
+function pyp(f, t = .09) {
+  if (!garsas || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = f; g.gain.setValueAtTime(.08, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + t);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + t);
+}
+addEventListener("pointerdown", () => { try { ac = ac || new AudioContext(); } catch (e) {} }, { once: true });
+
+const zemyn = () => { log.scrollTop = log.scrollHeight; };
+function burb(kl, txt) { const d = document.createElement("div"); d.className = kl; d.textContent = txt; log.append(d); zemyn(); return d; }
+async function g(...zin) {
+  for (const z of zin) {
+    const d = burb("b t dots", ""); d.innerHTML = "<i></i><i></i><i></i>"; d.setAttribute("aria-hidden", "true"); zemyn();
+    await wait(550 + Math.min(1500, z.length * 24));
+    d.remove(); burb("b t", z); pyp(520); await wait(320);
+  }
+}
+const as = t => { burb("b m", t); pyp(760); };
+const sis = t => burb("s", t);
+const busena = t => $("status").textContent = t;
+function uzuomina(t) { const li = document.createElement("li"); li.textContent = t; $("list").append(li); $("clues").classList.add("show"); zemyn(); }
+function rinkis(var_) {
+  return new Promise(r => {
+    inp.replaceChildren(...var_.map((v, i) => { const b = document.createElement("button"); b.textContent = v; b.onclick = () => { inp.replaceChildren(); as(v); r(i); }; return b; }));
+    zemyn();
+  });
+}
+function rasyk(ph) {
+  return new Promise(r => {
+    inp.innerHTML = `<form><input maxlength="60" autocomplete="off" enterkeyhint="send"><button>Siųsti</button></form>`;
+    const f = inp.firstChild, i = f.firstChild; i.placeholder = ph; i.setAttribute("aria-label", ph); i.focus(); zemyn();
+    f.onsubmit = e => { e.preventDefault(); const v = i.value.trim(); if (!v) return; inp.replaceChildren(); as(v); r(v); };
+  });
+}
+// Klausimas su variantais: neteisingi atsakymai dingsta, Grinčas juos pašiepia
+async function dvikova(var_) {
+  let liko = var_.map((v, i) => i);
+  for (;;) {
+    const k = liko[await rinkis(liko.map(i => var_[i][0]))];
+    if (!var_[k][1]) return;
+    await g(...var_[k][1]); liko = liko.filter(i => i !== k);
+  }
+}
+
+const NUOTRAUKA = `<svg viewBox="0 0 240 180" role="img" aria-label="Neryški nuotrauka: spygliuota žalia šaka, raudonas burbulas ir dėžutės su kaspinu kampas"><rect width="240" height="180" fill="#3b2a22"/><rect y="138" width="240" height="42" fill="#7a5236"/>
+<g stroke="#2f8a58" stroke-width="5" stroke-linecap="round"><path d="M-10 20L170 62" stroke="#5b3a22" stroke-width="8"/>${Array.from({ length: 17 }, (_, i) => `<path d="M${i * 10} ${24 + i * 2.3}l14 -22M${i * 10} ${24 + i * 2.3}l6 27"/>`).join("")}</g>
+<path d="M118 52v18" stroke="#e8d08a" stroke-width="3"/><circle cx="118" cy="92" r="23" fill="#d2333c"/><circle cx="110" cy="84" r="6" fill="#f3a3a8"/><rect x="160" y="108" width="110" height="80" fill="#3f6fae"/><path d="M160 134h90v14h-90zM206 108h15v80h-15z" fill="#ffd766"/></svg>`;
+function nuotrauka() {
+  return new Promise(r => {
+    const b = document.createElement("button"); b.className = "b t photo"; b.textContent = "Nuotrauka. Paspausk, kad atidarytum"; log.append(b); zemyn(); pyp(520);
+    b.onclick = async () => { b.onclick = null; b.innerHTML = NUOTRAUKA; await wait(1900); b.replaceWith(Object.assign(document.createElement("div"), { className: "b t del", textContent: "Grinčas ištrynė šią nuotrauką" })); r(); };
+  });
+}
+
+(async () => {
+  sis("Šiandien");
+  await wait(600);
+  await g("Labas. Čia tikrai ne Grinčas.");
+  const p = await rinkis(["O kas tada?", "Labas, Grinčai"]);
+  if (p === 0) await g("Niekas. Paprastas žmogus. Mėgstu orą ir duoną.", "Ir tikrai nepavogiau tavo dovanos.", "...po galais.");
+  else await g("KAIP TU SUŽINOJAI?!", "Trečias telefonas šią savaitę...");
+  $("who").textContent = "Grinčas"; document.title = "Grinčas rašo..."; $("av").textContent = "G"; $("av").classList.add("known"); busena("labai pasipūtęs");
+  await g("Gerai. Taip, čia aš. Tavo dovaną paslėpiau, ir tu jos NIEKADA nerasi.", "Kuo tu vardu? Noriu žinoti, iš ko juokiuosi.");
+  const vardas = (await rasyk("Tavo vardas")).slice(0, 24);
+  await g(`${vardas}? Per sunku įsiminti.`, "Vadinsiu tave Bulve.", "Na, Bulve, klausk. Vis tiek nieko nepasakysiu.");
+
+  // 1. Išprovokuoti
+  await dvikova([
+    ["Atiduok dovaną!", ["Ne.", "Oho, kaip lengva buvo. Dar bandysi?"]],
+    ["Prašau, prašau, prašau", ["Fui, mandagumas!", "Dabar teks plauti telefoną."]],
+    ["Turbūt paslėpei labai prastai", null],
+    ["Aš pasakysiu Kalėdų Seneliui", ["Sakyk. Jis mane užblokavo dar 2019-aisiais."]]
+  ]);
+  busena("įsižeidęs");
+  await g("PRASTAI?!", "Aš slėpimo GENIJUS, Bulve!", "Visi pro ją vaikšto, bet niekas nesugalvoja PASILENKTI!", "...to paskutinio neskaityk.");
+  uzuomina("Reikia pasilenkti");
+
+  // 2. Mįslė
+  await g("Žinai ką? Lažinamės. Įmink mano mįslę, ir duosiu užuominą. Neįminsi, vadinsiu Bulve iki pavasario.", "Kuo daugiau iš jos imi, tuo didesnė ji tampa. Kas?");
+  const juokai = [["Ne! Cha! Bulvės protas!"], ["Vėl ne. Kasu iš juoko pilvą.", "Beje, žodis „kasu“ čia visai ne užuomina."], ["Rimtai? Paimk kastuvą ir PAGALVOK."]];
+  for (let n = 0; ; n++) {
+    const a = norm(await rasyk("Įmink mįslę"));
+    if (/duob|skyl/.test(a)) break;
+    if (n === 4) { await g("DUOBĖ! Duobė, duobė, duobė! Nebegaliu žiūrėti, kaip tu kankiniesi.", "Tai nebuvo gerumas. Man tiesiog nuobodu."); break; }
+    await g(...juokai[Math.min(n, 2)]);
+  }
+  busena("truputį nervinasi");
+  await g("Tau kažkas pasakė. Prisipažink. Katinas?", "Gerai, žodis yra žodis. Vieta, prie kurios paslėpiau, turi koją, bet nevaikšto.", "Kėdė? Stalas? Lempa? Sėkmės, Bulve!");
+  uzuomina("Turi koją, bet nevaikšto");
+
+  // 3. Logika
+  await g("Dabar rimtai. Trys sakiniai, ir LYGIAI VIENAS iš jų yra melas:", "1. Dovana po stalu.", "2. Dovana ne po stalu.", "3. Dovana ne po lova.", "Kuriuo sakiniu gali tikėti šimtu procentų?");
+  await dvikova([
+    ["Pirmuoju", ["Pirmas ir antras vienas kitam prieštarauja, Bulve. Vienas iš jų tikrai melas, bet kuris?", "Ups. Aš tau padedu?!"]],
+    ["Antruoju", ["O gal kaip tik jis melas? Neįrodysi!", "Pagalvok, kur VISADA slepiasi melas."]],
+    ["Trečiuoju", null]
+  ]);
+  busena("prakaituoja");
+  await g("Kas tave mokė logikos?!", "Taip, melas yra tarp pirmo ir antro, todėl trečias teisingas. Po lova nieko nėra. Tik kojinė.", "Ir nesidžiauk. Po švenčių ta vieta išvis dings iš namų, ir viskas!", "...kodėl aš vis dar rašau?");
+  uzuomina("Po švenčių dingsta iš namų");
+
+  // 4. Nuotrauka
+  await wait(700);
+  await g("Atsiųsiu tau nuotrauką savo gražaus veido. Pavydėk.");
+  await nuotrauka();
+  busena("PANIKUOJA");
+  await g("NE TA NUOTRAUKA", "NE TA NUOTRAUKA!!!", "Tu nieko nematei. Ten buvo... salotos.");
+  await dvikova([
+    ["Salotos su raudonu burbulu?", ["Pomidoras! Labai apvalus. Labai blizgus.", "Kitas klausimas!"]],
+    ["Aš jau žinau, kur dovana", null]
+  ]);
+  await g("Blefuoji.", "Na, tai sakyk. KUR?");
+  const REPL = [
+    [/lov/, "Po lova? Mes jau kalbėjom. Ten kojinė. Ji vieniša."], [/stal/, "Prie stalo? Ar stalas po švenčių dingsta iš namų? Keisti pas jus namai."],
+    [/ked|fotel|sof/, "Ten sėdima, Bulve, o ne slepiama!"], [/lemp/, "Lempa turi koją, tiesa. Bet ar ji spygliuota? ...PAMIRŠK, KĄ PARAŠIAU."],
+    [/saldyt|virtuv/, "Ten buvau. Suvalgiau sūrį. Dovanos ten nėra."], [/spint/, "Spintoje? Ten net aš bijau lįsti."], [/dovan|nuotrauk/, "Klausiu, KUR, o ne kas!"]
+  ];
+  const kitaip = ["CHA! Ne! Dar kartą perskaityk, ką aš išplepėjau. Tai yra... neskaityk!", "Šalta. Kaip mano širdis.", "Ne! Ir nežiūrėk į tą daiktą su žvaigžde viršuje!"];
+  for (let n = 0; ; n++) {
+    const a = norm(await rasyk("Kur dovana?"));
+    if (/egl/.test(a)) break;
+    const r = REPL.find(x => x[0].test(a));
+    await g(r ? r[1] : kitaip[Math.min(n, 2)]);
+    if (r && n >= 2) await g(kitaip[2]);
+  }
+  busena("rauda į pagalvę");
+  await g("...", "NEEEEEEEEE!", "Trys savaitės planavimo! Aš net nusipirkau tylias šlepetes!", "Gerai. Tu ne Bulvė.", `Tu – ${vardas}. Įsiminiau.`, "Linksmų... kche... Kalė... kche kche... nesvarbu. Ate.");
+  await wait(500); sis("Grinčas paliko pokalbį"); busena("atsijungęs");
+  await wait(600);
+  const w = document.createElement("div"); w.className = "win"; w.append("Dovana paslėpta", Object.assign(document.createElement("strong"), { textContent: "po eglute" }), PABAIGA);
+  log.append(w); zemyn(); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => pyp(f, .3), i * 130));
+  inp.innerHTML = "<button>Kalbėtis iš naujo</button>"; inp.firstChild.onclick = () => location.reload();
+})();
+</script>
+</body>
+</html>
+
+</template>
 
 <!-- Slapti nustatymai (surinkus +00000000000) -->
 <div id="settings" class="hidden">
@@ -329,6 +536,15 @@ $('resetSet').addEventListener('click', () => {
   closeSettings();
   hint.textContent = 'Atkurti pradiniai nustatymai';
 });
+
+/* ===== Žinutės: pokalbis su Grinču ===== */
+const chatScreen = $('chatScreen'), chatFrame = $('chatFrame');
+$('msgTab').addEventListener('click', () => {
+  if (!chatFrame.srcdoc) chatFrame.srcdoc = $('chatSrc').innerHTML;   // pokalbis prasideda pirmą kartą atidarius
+  $('badge').classList.add('gone');
+  chatScreen.classList.remove('hidden');
+});
+$('chatBack').addEventListener('click', () => chatScreen.classList.add('hidden'));   // pokalbis išlieka, grįžus tęsiasi
 
 document.getElementById('callBtn').addEventListener('click', startCall);
 document.getElementById('endBtn').addEventListener('click', endCall);
