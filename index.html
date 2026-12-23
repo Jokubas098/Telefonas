@@ -83,9 +83,24 @@
   #resetSet { width: 100%; margin-top: 12px; background: none; color: #ff453a !important; font-weight: 400 !important; }
   #badge { position: absolute; top: -4px; right: 2px; background: #ff3b30; color: #fff; font-size: 11px; font-weight: 700; min-width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
   #badge.gone { display: none; }
-  #chatScreen { position: fixed; inset: 0; z-index: 15; background: #17473a; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
-  #chatBack { background: #17473a; color: #fff; border: none; font-size: 17px; text-align: left; padding: 8px 14px 4px; font-family: inherit; cursor: pointer; }
-  #chatFrame { flex: 1; width: 100%; border: 0; background: #0f2a23; padding-bottom: env(safe-area-inset-bottom); }
+  #chatScreen { position: fixed; inset: 0; z-index: 15; background: #fff; color: #000; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+  #msgList { flex: 1; overflow-y: auto; }
+  .ml-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px 0; }
+  #chatBack { background: none; border: none; color: #0b84ff; font-size: 17px; font-family: inherit; cursor: pointer; padding: 6px 0; }
+  .ml-edit { color: #0b84ff; font-size: 22px; }
+  .ml-title { font-size: 34px; font-weight: 700; padding: 2px 16px 8px; }
+  .ml-search { margin: 0 16px 10px; background: #eeeef0; color: #8e8e93; border-radius: 10px; padding: 8px 10px; font-size: 17px; }
+  .ml-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 6px; cursor: pointer; }
+  .ml-row:active { background: #e5e5ea; }
+  .ml-dot { width: 10px; height: 10px; border-radius: 50%; background: #0b84ff; flex: none; }
+  .ml-dot.read { background: transparent; }
+  .ml-av { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(#a5aab4,#868a93); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 20px; flex: none; }
+  .ml-av.known { background: linear-gradient(#6fd26a,#2f9a3a); }
+  .ml-txt { flex: 1; min-width: 0; border-bottom: .5px solid #d1d1d6; padding-bottom: 10px; }
+  .ml-head { display: flex; align-items: baseline; gap: 6px; } .ml-head b { flex: 1; font-size: 17px; font-weight: 600; }
+  #mlTime, .ml-chev { color: #8e8e93; font-size: 15px; }
+  .ml-prev { color: #8e8e93; font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #chatFrame { flex: 1; width: 100%; border: 0; background: #fff; }
 </style>
 </head>
 <body>
@@ -138,8 +153,20 @@
 
 <!-- Pokalbis su Grinču (Žinutės) -->
 <div id="chatScreen" class="hidden">
-  <button id="chatBack">‹ Telefonas</button>
-  <iframe id="chatFrame" title="Žinutės"></iframe>
+  <div id="msgList">
+    <div class="ml-top"><button id="chatBack">‹ Telefonas</button><span class="ml-edit">✎</span></div>
+    <h1 class="ml-title">Žinutės</h1>
+    <div class="ml-search">🔍︎ Ieškoti</div>
+    <div class="ml-row" id="thread1">
+      <span class="ml-dot" id="mlDot"></span>
+      <span class="ml-av" id="mlAv">?</span>
+      <div class="ml-txt">
+        <div class="ml-head"><b id="mlName">Nežinomas numeris</b><span id="mlTime"></span><span class="ml-chev">›</span></div>
+        <div class="ml-prev" id="mlPrev">Labas. Čia tikrai ne Grinčas.</div>
+      </div>
+    </div>
+  </div>
+  <iframe id="chatFrame" class="hidden" title="Pokalbis"></iframe>
 </div>
 <template id="chatSrc">
 <!DOCTYPE html>
@@ -149,41 +176,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nežinomas numeris</title>
 <style>
-  :root { --head:#17473a; --wall:#d8e4dd; --them:#fff; --me:#17695a; --ink:#16241f; --mut:#51655d; --red:#b9272f; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:#0f2a23; color:var(--ink); font:18px/1.42 "Segoe UI",system-ui,sans-serif; }
-  #phone { max-width:480px; height:100vh; height:100dvh; margin:0 auto; display:flex; flex-direction:column; background:var(--wall); }
-  header { display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--head); color:#fff; }
-  .av { flex:none; width:44px; height:44px; border-radius:50%; background:#8a9a93; display:grid; place-items:center; font-weight:700; font-size:22px; }
-  .av.known { background:var(--red); }
-  header div { flex:1; min-width:0; } h1 { font-size:18px; line-height:1.25; margin:0; } #status { font-size:14px; color:#c3ddd3; }
-  #snd { background:none; border:1px solid #7fa899; color:#fff; border-radius:8px; padding:9px 10px; font-family:inherit; font-size:14px; cursor:pointer; }
-  #clues { display:none; background:#fff3c9; padding:8px 14px; font-size:15px; } #clues.show { display:block; } #clues b { display:block; } #clues ul { margin:0; padding-left:20px; }
-  #log { flex:1; overflow-y:auto; padding:16px 12px; display:flex; flex-direction:column; gap:7px; }
+  :root { --blue:#0b84ff; --gray:#e9e9eb; --mut:#8e8e93; --ink:#000; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#fff; color:var(--ink); font:17px/1.3 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
+  #phone { height:100vh; height:100dvh; display:flex; flex-direction:column; background:#fff; }
+  header { position:relative; display:flex; flex-direction:column; align-items:center; padding:6px 60px 8px; background:rgba(247,247,247,.96); border-bottom:.5px solid #d1d1d6; }
+  #back { position:absolute; left:4px; top:14px; background:none; border:0; color:var(--blue); font:inherit; font-size:34px; line-height:1; padding:4px 10px; cursor:pointer; }
+  #back span { font-size:15px; vertical-align:middle; position:relative; top:-6px; margin-left:-2px; background:var(--blue); color:#fff; border-radius:10px; padding:1px 6px; display:none; }
+  .av { width:50px; height:50px; border-radius:50%; background:linear-gradient(#a5aab4,#868a93); color:#fff; display:grid; place-items:center; font-weight:600; font-size:22px; }
+  .av.known { background:linear-gradient(#6fd26a,#2f9a3a); }
+  header div { text-align:center; margin-top:4px; }
+  h1 { font-size:12px; font-weight:400; margin:0; color:#000; } h1::after { content:" ›"; color:var(--mut); }
+  #status { display:block; font-size:11px; color:var(--mut); }
+  #snd { position:absolute; right:8px; top:18px; background:none; border:0; color:var(--blue); font-size:22px; padding:6px 8px; cursor:pointer; }
+  #clues { display:none; background:#fff8dc; border-bottom:.5px solid #e6d9a8; padding:8px 14px; font-size:14px; } #clues.show { display:block; } #clues b { display:block; font-size:13px; color:#8a6d00; } #clues ul { margin:2px 0 0; padding-left:18px; }
+  #log { flex:1; overflow-y:auto; padding:10px 14px; display:flex; flex-direction:column; gap:2px; -webkit-overflow-scrolling:touch; }
   #log > * { flex:none; } #log > :first-child { margin-top:auto; }
-  .b { max-width:82%; padding:9px 13px; border-radius:16px; overflow-wrap:anywhere; animation:pop .18s ease-out; }
-  .t { align-self:flex-start; background:var(--them); border-bottom-left-radius:4px; }
-  .m { align-self:flex-end; background:var(--me); color:#fff; border-bottom-right-radius:4px; }
-  .s { align-self:center; font-size:14px; color:var(--mut); padding:4px 10px; text-align:center; }
-  .del { font-style:italic; color:var(--mut); }
-  @keyframes pop { from { transform:scale(.92); opacity:0; } }
-  .dots { display:flex; gap:5px; padding:15px; } .dots i { width:8px; height:8px; border-radius:50%; background:#8a9a93; animation:d 1s infinite; } .dots i:nth-child(2) { animation-delay:.15s; } .dots i:nth-child(3) { animation-delay:.3s; }
-  @keyframes d { 0%,60%,100% { transform:none; } 30% { transform:translateY(-5px); } }
-  .photo { padding:0; border:0; width:240px; height:180px; overflow:hidden; background:#263b34; color:#fff; font-family:inherit; font-size:17px; font-weight:700; cursor:pointer; } .photo svg { display:block; width:100%; height:100%; }
-  #in { padding:10px 12px 14px; background:#f1f6f3; min-height:76px; display:flex; flex-direction:column; gap:8px; }
-  #in button { font-family:inherit; font-size:17px; line-height:1.3; cursor:pointer; border-radius:12px; padding:11px 14px; text-align:left; background:#fff; color:var(--ink); border:2px solid var(--me); }
-  #in button:hover { background:#e2f1ec; }
-  #in form { display:flex; gap:8px; } #in input { flex:1; min-width:0; font-family:inherit; font-size:18px; padding:11px 14px; border-radius:12px; border:2px solid #7d948b; background:#fff; color:var(--ink); }
-  #in form button { background:var(--me); color:#fff; font-weight:700; }
-  :focus-visible { outline:3px solid #e0a100; outline-offset:2px; }
-  .win { align-self:stretch; margin-top:10px; background:var(--red); color:#fff; border-radius:16px; padding:22px 18px; text-align:center; animation:pop .4s ease-out; }
-  .win strong { display:block; font-size:44px; line-height:1.05; margin:4px 0 8px; }
+  .b { max-width:75%; padding:7px 13px; border-radius:18px; overflow-wrap:anywhere; animation:pop .2s ease-out; margin-top:2px; }
+  .t { align-self:flex-start; background:var(--gray); color:#000; }
+  .m { align-self:flex-end; background:var(--blue); color:#fff; margin-top:8px; }
+  .t + .m, .m + .t { margin-top:8px; }
+  .s { align-self:center; font-size:11px; color:var(--mut); padding:10px; text-align:center; } .s b { font-weight:600; }
+  .dlv { align-self:flex-end; font-size:11px; color:var(--mut); margin:2px 4px 0; }
+  .del { font-style:italic; color:var(--mut); background:#f4f4f6; }
+  @keyframes pop { from { transform:scale(.9) translateY(6px); opacity:0; } }
+  .dots { display:flex; gap:4px; padding:12px 14px; } .dots i { width:8px; height:8px; border-radius:50%; background:#9a9aa0; animation:d 1.2s infinite; } .dots i:nth-child(2) { animation-delay:.2s; } .dots i:nth-child(3) { animation-delay:.4s; }
+  @keyframes d { 0%,60%,100% { opacity:.35; } 30% { opacity:1; } }
+  .photo { padding:0; border:0; width:220px; height:165px; overflow:hidden; background:#c7c7cc; color:#fff; font:inherit; font-size:15px; font-weight:600; cursor:pointer; border-radius:18px; } .photo svg { display:block; width:100%; height:100%; }
+  #in { padding:8px 10px calc(10px + env(safe-area-inset-bottom)); background:#fff; border-top:.5px solid #e5e5ea; min-height:56px; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+  #in > button { font:inherit; font-size:16px; cursor:pointer; border-radius:18px; padding:7px 14px; background:#fff; color:var(--blue); border:1px solid var(--blue); text-align:left; max-width:100%; }
+  #in > button:active { background:#e5f0ff; }
+  #in form { display:flex; align-items:center; gap:6px; width:100%; }
+  #in input { flex:1; min-width:0; font:inherit; font-size:17px; padding:7px 14px; border-radius:18px; border:1px solid #c7c7cc; background:#fff; color:#000; outline:none; }
+  #in form button { flex:none; width:32px; height:32px; border-radius:50%; border:0; background:var(--blue); color:#fff; font-size:0; cursor:pointer; display:grid; place-items:center; }
+  #in form button::before { content:""; width:10px; height:10px; border-left:2.5px solid #fff; border-top:2.5px solid #fff; transform:translateY(2px) rotate(45deg); }
+  .win { align-self:stretch; margin:14px 0 6px; background:linear-gradient(#ff4b55,#c9222b); color:#fff; border-radius:20px; padding:20px 16px; text-align:center; animation:pop .4s ease-out; }
+  .win strong { display:block; font-size:40px; line-height:1.05; margin:4px 0 8px; }
   @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
 </style>
 </head>
 <body>
 <div id="phone">
-  <header><span class="av" id="av">?</span><div><h1 id="who">Nežinomas numeris</h1><span id="status">prisijungęs</span></div><button id="snd">Garsas: yra</button></header>
+  <header><button id="back" aria-label="Atgal">‹<span id="unread"></span></button><span class="av" id="av">?</span><div><h1 id="who">Nežinomas numeris</h1><span id="status">prisijungęs</span></div><button id="snd" aria-label="Garsas">🔊</button></header>
   <div id="clues"><b>Grinčas išplepėjo:</b><ul id="list"></ul></div>
   <div id="log" role="log" aria-live="polite"></div>
   <div id="in"></div>
@@ -198,7 +232,7 @@ const $ = id => document.getElementById(id), log = $("log"), inp = $("in");
 const wait = ms => new Promise(r => setTimeout(r, ms * TEMPAS));
 const norm = t => t.toLocaleLowerCase("lt").normalize("NFD").replace(/[^a-z0-9 ]/g, "").trim();
 let garsas = true, ac;
-$("snd").onclick = () => { garsas = !garsas; $("snd").textContent = "Garsas: " + (garsas ? "yra" : "nėra"); };
+$("snd").onclick = () => { garsas = !garsas; $("snd").textContent = garsas ? "🔊" : "🔇"; };
 function pyp(f, t = .09) {
   if (!garsas || !ac) return;
   const o = ac.createOscillator(), g = ac.createGain();
@@ -216,7 +250,8 @@ async function g(...zin) {
     d.remove(); burb("b t", z); pyp(520); await wait(320);
   }
 }
-const as = t => { burb("b m", t); pyp(760); };
+const as = t => { const o = log.querySelector(".dlv"); if (o) o.remove(); burb("b m", t); burb("dlv", "Pristatyta"); pyp(760); };
+$("back").onclick = () => { try { parent.uzdarytiPokalbi(); } catch (e) {} };
 const sis = t => burb("s", t);
 const busena = t => $("status").textContent = t;
 function uzuomina(t) { const li = document.createElement("li"); li.textContent = t; $("list").append(li); $("clues").classList.add("show"); zemyn(); }
@@ -254,7 +289,7 @@ function nuotrauka() {
 }
 
 (async () => {
-  sis("Šiandien");
+  sis(""); log.lastChild.innerHTML = "<b>Šiandien</b> " + new Date().toLocaleTimeString("lt", { hour: "2-digit", minute: "2-digit" });
   await wait(600);
   await g("Labas. Čia tikrai ne Grinčas.");
   const p = await rinkis(["O kas tada?", "Labas, Grinčai"]);
@@ -538,13 +573,28 @@ $('resetSet').addEventListener('click', () => {
 });
 
 /* ===== Žinutės: pokalbis su Grinču ===== */
-const chatScreen = $('chatScreen'), chatFrame = $('chatFrame');
-$('msgTab').addEventListener('click', () => {
+const chatScreen = $('chatScreen'), chatFrame = $('chatFrame'), msgList = $('msgList');
+const hhmm = () => new Date().toLocaleTimeString('lt', { hour: '2-digit', minute: '2-digit' });
+$('mlTime').textContent = hhmm();
+$('msgTab').addEventListener('click', () => { chatScreen.classList.remove('hidden'); });
+$('chatBack').addEventListener('click', () => chatScreen.classList.add('hidden'));
+$('thread1').addEventListener('click', () => {
   if (!chatFrame.srcdoc) chatFrame.srcdoc = $('chatSrc').innerHTML;   // pokalbis prasideda pirmą kartą atidarius
-  $('badge').classList.add('gone');
-  chatScreen.classList.remove('hidden');
+  $('badge').classList.add('gone'); $('mlDot').classList.add('read');
+  msgList.classList.add('hidden'); chatFrame.classList.remove('hidden');
 });
-$('chatBack').addEventListener('click', () => chatScreen.classList.add('hidden'));   // pokalbis išlieka, grįžus tęsiasi
+// Kviečiama iš pokalbio mygtuko „‹“: grįžtama į sąrašą, pokalbis išlieka
+window.uzdarytiPokalbi = () => {
+  try {
+    const d = chatFrame.contentDocument;
+    $('mlName').textContent = d.getElementById('who').textContent;
+    const av = d.getElementById('av'); $('mlAv').textContent = av.textContent; $('mlAv').classList.toggle('known', av.classList.contains('known'));
+    const last = [...d.querySelectorAll('#log .b:not(.dots), #log .s, #log .win')].pop();
+    if (last) $('mlPrev').textContent = (last.classList.contains('m') ? 'Jūs: ' : '') + last.textContent.trim();
+    $('mlTime').textContent = hhmm();
+  } catch (e) {}
+  chatFrame.classList.add('hidden'); msgList.classList.remove('hidden');
+};
 
 document.getElementById('callBtn').addEventListener('click', startCall);
 document.getElementById('endBtn').addEventListener('click', endCall);
