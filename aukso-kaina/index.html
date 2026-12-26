@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aukso kaina</title>
+<meta name="claude:search" content="Aukso kainos sekimo programėlė lietuvių kalba. Rodo gramo ar uncijos kainą eurais ir doleriais, penkerių metų grafiką, turimo aukso vertę ir kainos ribą. Tamsus slyvinis fonas, rožinė kreivė. Gold price tracker.">
+<meta name="theme-color" content="#1a0f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Auksas">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a0f1f'/%3E%3Cpath d='M10 44l13-14 11 8 20-22' fill='none' stroke='%23ff8fa3' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--deep:#2a1a32;--ink:#fff;--soft:#c9bcd4;--rose:#ff8fa3;--dusk:#8f7aa8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:auto}
+section,header{padding:20px max(16px,4vw)}
+h1,h2{font:500 22px/1.2 'Inter Tight',Inter,sans-serif;margin:0}
+p{margin:0}
+.soft{color:var(--soft);font-size:14px}
+button,input,select{font:inherit;font-size:16px;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--dusk);background:transparent;padding:0 12px}
+select{background:var(--bg)}
+button{cursor:pointer}
+button[aria-pressed=true],.main{background:var(--rose);border-color:var(--rose);color:#1a0f1f;font-weight:600}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+#price{font:300 clamp(54px,17vw,112px)/1 'Inter Tight',Inter,sans-serif;letter-spacing:-.03em;margin:18px 0 8px;font-variant-numeric:tabular-nums}
+#change{font-size:16px}
+#hit{background:var(--rose);color:#1a0f1f;font-weight:600;padding:14px max(16px,4vw)}
+#chart{display:block;width:100%;height:300px;touch-action:pan-y}
+#ranges{gap:5px}#ranges button{flex:1 0 auto;padding:0 5px;font-size:15px;white-space:nowrap}
+.band{background:var(--deep)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+label input,label select{width:100%;color:var(--ink)}
+#sum{font:300 44px/1.1 'Inter Tight',Inter,sans-serif;margin:14px 0 4px}
+ul{list-style:none;margin:14px 0 0;padding:0}
+li{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #4a3556}
+a{color:var(--rose)}
+[hidden]{display:none!important}
+.bar{position:relative;height:10px;border-radius:5px;background:var(--dusk);margin:22px 0 10px}
+.bar i{position:absolute;top:-6px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:var(--rose)}
+dl{margin:12px 0 0}dl div{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #4a3556}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<p id="hit" role="status" hidden></p>
+<header>
+  <div class="row between">
+    <h1>Aukso kaina</h1>
+    <div class="row">
+      <button id="cur" aria-label="Keisti valiutą">EUR</button>
+      <button id="unit" aria-label="Keisti vienetą">gramas</button>
+    </div>
+  </div>
+  <p id="price">–</p>
+  <p id="change"></p>
+  <p id="when" class="soft">Kraunama…</p>
+  <p><button id="fresh" style="margin-top:12px" hidden>Atnaujinti kainą</button></p>
+</header>
+<svg id="chart" role="img" aria-label="Aukso kainos grafikas"></svg>
+<section>
+  <div id="ranges" class="row"></div>
+  <p id="span" class="soft" style="margin-top:12px"></p>
+</section>
+<section>
+  <h2 id="yh">Kaina metų ruože</h2>
+  <div class="bar"><i id="pos"></i></div>
+  <div class="row between soft"><span id="ylo"></span><span id="yhi"></span></div>
+</section>
+<section>
+  <h2>Kiek auksas vertas dabar</h2>
+  <dl id="sizes"></dl>
+</section>
+<section class="band">
+  <h2>Mano auksas</h2>
+  <p id="sum"></p>
+  <p id="gain" class="soft"></p>
+  <ul id="list"></ul>
+  <p><button id="undo" hidden>Grąžinti ištrintą</button></p>
+  <form id="add">
+    <label>Svoris, g<input id="grams" inputmode="decimal" autocomplete="off" required placeholder="10"></label>
+    <label>Praba<select id="purity"><option value="0.9999">999,9</option><option value="0.9167">916 (22 k)</option><option value="0.75">750 (18 k)</option><option value="0.585">585 (14 k)</option></select></label>
+    <label>Sumokėta iš viso, €<input id="paid" inputmode="decimal" autocomplete="off" required placeholder="1150"></label>
+    <button class="main">Pridėti</button>
+  </form>
+  <p id="err" class="soft" role="alert" style="margin-top:8px"></p>
+</section>
+<section>
+  <h2>Kainos riba</h2>
+  <p class="soft">Pranešimas pasirodo viršuje, kai programėlė atidaryta.</p>
+  <form id="alert">
+    <label>Pranešti, kai gramas<select id="dir"><option value="below">nukrenta iki</option><option value="above">pakyla iki</option></select></label>
+    <label>Kaina, €/g<input id="target" inputmode="decimal" autocomplete="off" placeholder="105"></label>
+    <button class="main">Išsaugoti</button>
+  </form>
+  <p id="saved" class="soft" role="status" style="margin-top:8px"></p>
+</section>
+<section class="soft">
+  <p>Duomenys: <a href="https://xaus.com">xaus.com</a>. Tai orientacinė biržos kaina. Parduotuvėje luitas kainuos brangiau, o supirkėjas mokės mažiau. Pirkiniai ir riba saugomi tik šiame įrenginyje.</p>
+</section>
+</main>
+<script>
+{
+const API='https://xaus.com/api/v1/', OZ=31.1034768, $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('auksas-'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('auksas-'+k,JSON.stringify(v))}catch{}};
+const RANGES=[['1 sav.',7],['1 mėn.',31],['3 mėn.',92],['1 m.',366],['5 m.',1830]];
+// Tikri xaus.com duomenys iki 2026-12-25: data ir uncijos kaina doleriais (mėnesinės, savaitinės, dieninės)
+const GOLD=`220131 1795 220228 1900.7 220331 1949.2 220430 1911.7 220630 1807.3 220731 1762.9 220831 1726.2 220930 1672 221031 1640.7 221130 1746 221231 1826.2 230228 1836.7 230331 1969 230430 1999.1 230531 1963.9 230630 1929.4 230731 1970.5 230831 1965.9 230930 1866.1 231130 2038.1 231231 2071.8 240131 2048.4 240229 2054.7 240331 2217.4 240430 2302.9 240531 2322.9 240630 2339.6 240731 2426.5 240831 2527.6 241031 2749.3 241130 2657 250131 2812.5 250228 2848.5 250331 3122.8 250430 3319.1 250531 3288.9 250731 3293.2 250831 3516.1 250930 3873.2 251031 3996.5 251128 4254.9
+251226 4552.7 260102 4329.6 260109 4500.9 260116 4595.4 260123 4979.7 260129 5318.4 260130 4745.1 260206 4979.8 260213 5046.3 260220 5080.9 260227 5247.9 260306 5158.7 260313 5061.7 260320 4574.9 260327 4492.5 260402 4679.7 260410 4787.4 260417 4879.6 260424 4740.9 260501 4644.5 260508 4730.7 260515 4561.9 260522 4523.2 260529 4593 260605 4365.3 260612 4238.8 260618 4245.9 260626 4096.3 260702 4125.7 260710 4113.7 260717 4018.8 260724 4070.8 260731 4107 260807 4399.7 260814 4437.3 260821 4680.6 260828 4529.9 260904 4476.6 260911 4408.9 260918 4424.9
+260921 4383.9 260922 4376.4 260923 4318.4 260924 4298 260925 4321.2 260928 4168.4 260929 4179.7 260930 4186.7 261001 4202.3 261002 4162.3 261005 4156.8 261006 4187.1 261007 4140.7 261008 4157 261009 4216.3 261012 4190.6 261013 4177.3 261014 4107.9 261015 4170.1 261016 4181.1 261019 4160.1 261020 4142.6 261021 4150 261022 4060.4 261023 4007.9 261026 4038.4 261027 4074.6 261028 4051.6 261029 4031.4 261030 3898.9 261102 3969.6 261103 3940.4 261104 4073 261105 4113.5 261106 4074.9 261109 4114.5 261110 4030.2 261111 4000.5 261112 3885.3 261113 3886.3 261116 3853 261117 3864.2 261118 3741.9 261119 3685.5 261120 3515.4 261123 3651.4 261124 3553.05 261125 3580.25 261126 3566.2 261127 3650 261130 3652.67 261201 3604.69 261202 3661.57 261203 3733.81 261204 3792.49 261207 3778.35 261208 3758.92 261209 3835.32 261210 3682.91 261211 3730.96 261214 3664.63 261215 3706.31 261216 3658.54 261217 3695.24 261218 3657.53 261221 3619.04 261222 3599.39 261223 3624.84 261224 3636.99 261225 3636.99`;
+// EUR/USD kursas tomis pačiomis datomis; tarp jų kursas interpoliuojamas
+const EURUSD=`220131 1.1152 220228 1.1181 220331 1.1162 220430 1.0546 220531 1.0774 220630 1.0447 220731 1.0227 220831 1.0025 220930 .983 221031 .9955 221130 1.0324 221231 1.0728 230131 1.0851 230228 1.0611 230331 1.0905 230430 1.1128 230531 1.0733 230630 1.0868 230731 1.1024 230831 1.0933 230930 1.0588 231031 1.0615 231130 1.0974 231231 1.1056 240131 1.0843 240229 1.0839 240331 1.0801 240430 1.0716 240531 1.0835 240630 1.0722 240731 1.0816 240831 1.1062 240930 1.117 241031 1.0859 241130 1.0581 241231 1.0406 250131 1.0397 250228 1.0395 250331 1.0824 250430 1.1389 250531 1.1351 250630 1.1727 250731 1.1429 250831 1.1686 250930 1.1731 251031 1.1572 251130 1.1597
+251226 1.1776 260102 1.1732 260109 1.1636 260116 1.1608 260123 1.1827 260130 1.1855 260206 1.1819 260213 1.1872 260220 1.179 260227 1.1819 260306 1.1623 260313 1.1469 260320 1.1593 260327 1.1547 260403 1.1522 260410 1.1729 260417 1.1774 260424 1.1725 260501 1.1727 260508 1.1794 260515 1.1624 260522 1.1609 260529 1.166 260605 1.1525 260612 1.1577 260619 1.148 260626 1.1395 260703 1.1444 260710 1.1419 260717 1.1442 260724 1.1378 260731 1.1538 260807 1.1563 260814 1.1569 260821 1.1689 260828 1.1587 260904 1.1621 260911 1.1605 260918 1.1488 260925 1.1391 261002 1.1261 261009 1.1206 261016 1.1238 261023 1.1203 261030 1.1207 261106 1.1152 261113 1.1025 261120 1.0975 261127 1.0952 261204 1.0834 261211 1.0789 261218 1.0675 261225 1.07`;
+const parse=s=>{const a=s.trim().split(/\s+/),o=[];for(let i=0;i<a.length;i+=2){const d=a[i];o.push([Date.UTC(2000+ +d.slice(0,2),d.slice(2,4)-1,+d.slice(4),12),+a[i+1]])}return o};
+const mix=(gold,fx)=>{let i=0;return gold.map(([t,c])=>{
+  while(i<fx.length-2&&fx[i+1][0]<t)i++;
+  const [a,b]=[fx[i],fx[i+1]],k=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0])));
+  return [t,c,1/(a[1]+(b[1]-a[1])*k)]})};
+const FX=parse(EURUSD);
+let set=load('set',{cur:'EUR',unit:'g',range:92});
+if(!RANGES.some(r=>r[1]===set.range))set.range=92;
+let items=load('items',[]), alarm=load('alarm',null), removed=null;
+const BASE={usd:3636.99,rate:.934596,at:'2026-12-26T08:53:46Z'};
+let spot=load('spot',BASE);
+if(!(Date.parse(spot.at)>=Date.parse(BASE.at)))spot=BASE;
+let hist=mix(parse(GOLD),FX), live=false, busy=false, note='', pick=null, ask=null;
+
+const nf=(v,d=2)=>v.toLocaleString('lt-LT',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sign=()=>set.cur==='EUR'?'€':'$';
+const num=s=>{const v=parseFloat(String(s).replace(/\s/g,'').replace(',','.'));return v>0&&isFinite(v)?v:null};
+const conv=(usd,rate)=>usd*(set.cur==='EUR'?rate:1)/(set.unit==='g'?OZ:1);
+const date=v=>new Date(typeof v==='number'&&v<1e12?v*1000:v);
+const eurGram=()=>spot.usd*spot.rate/OZ;
+const pct=v=>(v>=0?'+':'−')+nf(Math.abs(v))+' %';
+const money=v=>(v>=0?'+':'−')+nf(Math.abs(v))+' ';
+
+async function get(path){
+  const r=await fetch(API+path);
+  if(!r.ok)throw new Error(r.status);
+  return r.json();
+}
+async function loadSpot(){
+  try{
+    const d=await get('spot?currency=EUR&compact=1');
+    if(!(d.spot_usd_oz>0&&d.xau?.price>0))throw new Error('data');
+    spot={usd:d.spot_usd_oz,rate:d.xau.price/d.spot_usd_oz,at:d.price_as_of||d.updated_at};
+    live=Date.now()-date(spot.at)<18e5;note='';save('spot',spot);
+  }catch{live=false}
+  render();
+}
+async function loadHist(){
+  try{
+    const h=await get('history?days=2000&compact=1');
+    const gold=h.points.filter(p=>p.c>0).map(p=>[Date.parse(p.d+'T12:00:00Z'),p.c]);
+    if(gold.length<200)return;
+    let fx=FX;
+    try{const f=(await get('chart?symbol=eurusd&range=5y&interval=1wk')).points.filter(p=>p.c>.5).map(p=>[p.t*1000+4*864e5,p.c]);if(f.length>50)fx=f}catch{}
+    hist=mix(gold,fx);render();
+  }catch{}
+}
+// Claude programėlėje tiesioginis ryšys uždarytas, todėl kainos internete paieško Claude
+async function setupAsk(){
+  try{
+    const c=await window.claude?.use?.('sample');
+    if(c&&(await c.limits()).webSearch){ask=c;render()}
+  }catch{}
+}
+async function refreshAsk(){
+  busy=true;note='';render();
+  try{
+    const d=await ask.json('Search the web for the current gold spot price (XAU) per troy ounce in USD and in EUR. Use a live price page such as kitco.com, goldbroker.com or bullionvault.com. Both prices must describe the same moment. Return only JSON: {"usd":number,"eur":number,"as_of":"ISO 8601 time of the quote with offset"}. If you cannot find a quote from the last 4 days, return {"usd":0,"eur":0,"as_of":""}.',{webSearch:true,cache:false});
+    const u=+d.usd,e=+d.eur,k=e/u,t=Date.parse(d.as_of);
+    if(!(u>spot.usd*.6&&u<spot.usd*1.7&&k>.6&&k<1.2&&t>Date.now()-5*864e5&&t<Date.now()+864e5))throw new Error('data');
+    if(t<Date.parse(spot.at))note='Naujesnės kainos nerasta.';
+    else{spot={usd:u,rate:k,at:new Date(Math.min(t,Date.now())).toISOString()};save('spot',spot);note='Kaina rasta internete.'}
+  }catch(e){note=e?.code==='rate_limited'?'Pasiektas užklausų limitas. Pabandykite vėliau.':'Naujos kainos gauti nepavyko. Pabandykite dar kartą.'}
+  busy=false;render();
+}
+function full(){
+  const t=Date.parse(spot.at),last=hist.at(-1);
+  return t-last[0]>432e5?[...hist,[t,spot.usd,spot.rate]]:hist;
+}
+function series(){
+  const from=Date.now()-set.range*864e5;
+  let s=full().filter(p=>p[0]>=from);
+  if(s.length<2)s=full().slice(-5);
+  return s.map(p=>[p[0],conv(p[1],p[2])]);
+}
+function draw(){
+  const svg=$('chart'),W=svg.clientWidth,H=300,s=series();
+  if(!W)return;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const v=s.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v),t0=s[0][0],t1=s.at(-1)[0];
+  const x=t=>(t-t0)/(t1-t0||1)*W, y=n=>H-45-(n-lo)/(hi-lo||1)*(H-90);
+  const line=s.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('');
+  const tag=(n,dy)=>{const p=s[v.indexOf(n)],px=x(p[0]);return `<text x="${Math.min(W-16,Math.max(16,px))}" y="${y(n)+dy}" text-anchor="${px<W*.2?'start':px>W*.8?'end':'middle'}" fill="#fff" font-size="14">${nf(n)} ${sign()}</text>`};
+  let mark='';
+  if(pick!=null){
+    const p=s.reduce((a,b)=>Math.abs(x(b[0])-pick)<Math.abs(x(a[0])-pick)?b:a),px=x(p[0]);
+    mark=`<path d="M${px} 0V${H}" stroke="#fff"/><circle cx="${px}" cy="${y(p[1])}" r="6" fill="#fff"/>`;
+    $('span').textContent=new Date(p[0]).toLocaleDateString('lt-LT',{dateStyle:'long'})+': '+nf(p[1])+' '+sign();
+  }else{
+    const c=(v.at(-1)/v[0]-1)*100;
+    $('span').textContent=`Per laikotarpį ${pct(c)}. Braukite per grafiką ir matysite dienos kainą.`;
+  }
+  svg.innerHTML=`<path d="${line}L${W} ${H}L0 ${H}Z" fill="#8f7aa8" opacity=".32"/><path d="${line}" fill="none" stroke="#ff8fa3" stroke-width="2.5" stroke-linejoin="round"/>${tag(hi,-12)}${tag(lo,24)}${mark}`;
+}
+function render(){
+  $('cur').textContent=set.cur;$('unit').textContent=set.unit==='g'?'gramas':'uncija';
+  const now=conv(spot.usd,spot.rate);
+  $('price').textContent=nf(now)+' '+sign();
+  const prev=hist.findLast(p=>Math.abs(p[1]-spot.usd)>.02&&p[0]<Date.parse(spot.at)-432e5);
+  const o=conv(prev[1],prev[2]);
+  $('change').textContent=`${now>=o?'▲':'▼'} ${money(now-o)}${sign()} (${pct((now/o-1)*100)}) nuo ${new Date(prev[0]).toLocaleDateString('lt-LT',{month:'long',day:'numeric'})}`;
+  $('when').textContent=busy?'Ieškoma naujausios kainos…':(live?'Gyva kaina, ':'Kaina iš ')+date(spot.at).toLocaleString('lt-LT',{dateStyle:'medium',timeStyle:'short'})+(note?'. '+note:'');
+  $('fresh').hidden=!ask||live;$('fresh').disabled=busy;$('fresh').textContent=busy?'Ieškoma…':'Atnaujinti kainą';
+  const yr=full().filter(p=>p[0]>=Date.now()-366*864e5).map(p=>conv(p[1],p[2])).concat(now),lo=Math.min(...yr),hi=Math.max(...yr);
+  $('pos').style.left=(now-lo)/(hi-lo||1)*100+'%';
+  $('ylo').textContent='Žemiausia '+nf(lo)+' '+sign();$('yhi').textContent='Aukščiausia '+nf(hi)+' '+sign();
+  const gram=spot.usd/OZ*(set.cur==='EUR'?spot.rate:1);
+  $('sizes').innerHTML=[['1 gramas',1],['10 gramų luitas',10],['1 uncija (31,1 g)',OZ],['100 gramų luitas',100],['1 kilogramas',1000]].map(([n,g])=>`<div><dt>${n}</dt><dd>${nf(gram*g)} ${sign()}</dd></div>`).join('');
+  $('ranges').innerHTML=RANGES.map(([n,d])=>`<button data-d="${d}" aria-pressed="${d===set.range}">${n}</button>`).join('');
+  const val=i=>i.g*i.k*eurGram();
+  const total=items.reduce((a,i)=>a+val(i),0),paid=items.reduce((a,i)=>a+i.paid,0);
+  $('sum').hidden=!items.length;$('sum').textContent=nf(total)+' €';
+  $('gain').textContent=items.length?`Sumokėta ${nf(paid)} €, skirtumas ${money(total-paid)}€ (${pct((total/paid-1)*100)})`:'Įveskite pirkinį ir matysite, kiek jis vertas dabar.';
+  $('list').innerHTML=items.map((i,n)=>`<li><span>${nf(+i.g,2)} g, praba ${nf(i.k*1000,i.k>.99?1:0)}<br><span class="soft">${nf(+i.paid)} € → ${nf(val(i))} €</span></span><button data-n="${n}">Ištrinti</button></li>`).join('');
+  $('undo').hidden=!removed;
+  const g=eurGram(),hit=alarm&&(alarm.dir==='below'?g<=alarm.v:g>=alarm.v);
+  $('hit').hidden=!hit;
+  if(hit)$('hit').textContent=`Riba pasiekta: gramas kainuoja ${nf(g)} € (riba ${nf(alarm.v)} €)`;
+  $('saved').textContent=alarm?`Stebima riba: ${alarm.dir==='below'?'nukrenta iki':'pakyla iki'} ${nf(alarm.v)} €/g. Norėdami išjungti, išsaugokite tuščią lauką.`:'Riba nenustatyta.';
+  draw();
+}
+const keep=()=>{save('set',set);render()};
+$('cur').onclick=()=>{set.cur=set.cur==='EUR'?'USD':'EUR';keep()};
+$('unit').onclick=()=>{set.unit=set.unit==='g'?'oz':'g';keep()};
+$('ranges').onclick=e=>{const d=+e.target.dataset.d;if(d){set.range=d;pick=null;keep()}};
+$('add').onsubmit=e=>{
+  e.preventDefault();
+  const g=num($('grams').value),paid=num($('paid').value);
+  if(!g||!paid){$('err').textContent='Įveskite svorį ir sumą skaičiais, pvz., 31,1.';return}
+  $('err').textContent='';items.push({g,k:+$('purity').value,paid});removed=null;save('items',items);e.target.reset();render();
+};
+$('list').onclick=e=>{const n=e.target.dataset.n;if(n!=null){removed=[+n,items.splice(+n,1)[0]];save('items',items);render()}};
+$('undo').onclick=()=>{items.splice(removed[0],0,removed[1]);removed=null;save('items',items);render()};
+$('alert').onsubmit=e=>{
+  e.preventDefault();
+  const raw=$('target').value.trim(),v=num(raw);
+  if(raw&&!v){$('saved').textContent='Įveskite kainą skaičiumi, pvz., 105,50.';return}
+  alarm=v?{dir:$('dir').value,v}:null;save('alarm',alarm);render();
+};
+const move=e=>{pick=e.clientX-$('chart').getBoundingClientRect().left;draw()};
+$('chart').onpointerdown=move;$('chart').onpointermove=move;
+$('chart').onpointerleave=()=>{pick=null;draw()};
+if(alarm){$('dir').value=alarm.dir;$('target').value=String(alarm.v).replace('.',',')}
+const ro=new ResizeObserver(draw);ro.observe($('chart'));
+$('fresh').onclick=refreshAsk;
+const IDS=['grams','purity','paid','dir','target'],hot=window.claude?.hot;
+try{hot?.snapshot?.(()=>Object.fromEntries(IDS.map(i=>[i,$(i).value])));hot?.ready?.(d=>IDS.forEach(i=>{if(d?.[i])$(i).value=d[i]}))}catch{}
+render();loadSpot().then(()=>{if(live)loadHist()});setupAsk();
+const tick=()=>{if(!document.hidden)loadSpot().then(()=>{})};
+setInterval(()=>{if(live)tick()},60000);
+document.addEventListener('visibilitychange',tick);
+}
+</script>
+</body>
+</html>
